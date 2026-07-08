@@ -217,6 +217,43 @@ reset.bat
 
 ---
 
+## Current Weak Points & What To Work On First
+
+### 1) Security Hardening (Highest Priority)
+- **Password storage uses unsalted SHA-256** (`HashUtils`) which is vulnerable to offline cracking.
+  - **Work on:** migrate to salted adaptive hashing (Argon2id/bcrypt/PBKDF2), add gradual re-hash on login.
+- **Default admin credential is hardcoded** (`admin/admin123`) and seeded automatically.
+  - **Work on:** force password change at first admin login; read seed secret from environment for non-demo setups.
+- **Share token replay risk** (`ShareTokenDAO.verifyToken`) because token is validated but not marked as used.
+  - **Work on:** atomically mark token as `used=1` after successful verification; add one-time-use guarantee.
+
+### 2) Quality & Correctness
+- **Automated test runner currently fails in baseline flow** because new users are `PENDING` until admin activation.
+  - **Work on:** align `SystemTestRunner` with account-approval lifecycle (activate test user before login step).
+- **Risk submission counter logic is fragile** (`IdentityDAO.recentSubmissionCount` uses string timestamps and contains dead SQL path).
+  - **Work on:** simplify query logic, store timestamps in robust format, and add dedicated tests for rapid-fire detection.
+
+### 3) Data & Audit Reliability
+- **Schema constraints are minimal** (status/category values are free text, few guardrails).
+  - **Work on:** add DB constraints/checks and indexes for `verification_status`, `account_status`, `doc_uid`, and token expiry lookups.
+- **Error handling is mostly `printStackTrace()`** across DAO/util classes.
+  - **Work on:** centralized structured logging with user-safe error messages and internal diagnostics.
+
+### 4) Product Robustness
+- **Upload validation is limited** (no clear file type/size restrictions for submissions).
+  - **Work on:** add allowlist-based MIME/type checks and max size limits before copy/hash.
+- **Desktop-native file opening trusts DB path values** in admin/user viewers.
+  - **Work on:** enforce vault-root path validation before opening files.
+
+### Suggested Implementation Order (Practical)
+1. Password hashing migration + admin credential hardening  
+2. Share token one-time-use fix + tests  
+3. Fix failing system test lifecycle mismatch  
+4. Tighten upload/file-open validation  
+5. Add DB constraints/indexes and structured logging  
+
+---
+
 ## Authors
 
 | Name | Programme | Institution |
